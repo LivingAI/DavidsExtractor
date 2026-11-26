@@ -354,9 +354,35 @@ def process_images(paths: list[str], log=print):
 def run_gui():
     import tkinter as tk
     from tkinter import filedialog, scrolledtext
+    from PIL import Image, ImageTk
+
+    if sys.platform  == "win32":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DavidsLabelExtractor9000.exe")
+        except Exception:
+            pass
+        
     root = tk.Tk()
     root.title("David's Label Extractor 3.0")
     root.geometry("980x640")
+    
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    icon_path = os.path.join(base_dir, "app.ico")
+    if os.path.isfile(icon_path):
+        try:
+            root.iconbitmap(icon_path)
+        except Exception:
+            pass
+        try:
+            src = Image.open(icon_path).convert("RGBA")
+            ico_32 = ImageTk.PhotoImage(src.resize((32, 32), Image.LANCZOS))
+            ico_16 = ImageTk.PhotoImage(src.resize((16, 16), Image.LANCZOS))
+            #_ico_img = ImageTk.PhotoImage(Image.open(icon_path))
+            root.iconphoto(True, ico_32, ico_16)
+            root._ico_img = _ico_img  # keep a reference so Python doesn't garbage-collect it
+        except Exception:
+            pass
+        
     box = scrolledtext.ScrolledText(root, state="disabled", font=("Consolas", 10))
     box.pack(fill="both", expand=True, padx=8, pady=(8, 0))
     messages: queue.Queue = queue.Queue()
