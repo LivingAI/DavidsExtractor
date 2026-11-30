@@ -255,9 +255,14 @@ def extract_from_image(path: str) -> dict:
             return best
     if _count(best) < 2:
         for angle in (90, 270):
-            fields = parse_fields(_image_lines(img.rotate(angle, expand=True)))
+            rot_small = small.rotate(angle, expand=True)
+            fields = parse_fields(_image_lines(rot_small))
             if _count(fields) > _count(best):
                 best = fields
+                if _count(best) < 4 and small is not img:
+                    full_rot = parse_fields(_image_lines(img.rotate(angle, expand=True)))
+                    if _count(full_rot) > _count(best):
+                        best = full_rot
             if _count(best) == 4:
                 break
     return best
