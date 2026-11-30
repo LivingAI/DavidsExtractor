@@ -97,9 +97,23 @@ def _get_engine():
                     raise RuntimeError(
                         "OCR engine not installed. Run:  "
                         "pip install rapidocr-onnxruntime pillow")
-            _engine = RapidOCR()
+            if kind == "old":
+                _engine = RapidOCR(
+                    use_cls=False,
+                    intra_op_num_threads=2,
+                    inter_op_num_threads=1,
+                )
+            else:
+                _engine = RapidOCR(
+                    params={
+                        "Global.use_cls": False,
+                        "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                    }
+                )
             _engine_kind = kind
         return _engine, _engine_kind
+
 def _warm_up():
     """trying to speed up->load the OCR model in the background so the first photo doesn't wait for
 it."""
