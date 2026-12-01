@@ -1,21 +1,21 @@
 """
 David's Label Extractor 3.0
 ===============
-Reads JPEG photos of device labels (ONT / router / modem stickers) and extracts:
-    Model number, FSAN, SN, MAC address
-Each photo's values are appended to a notes file on the Windows 11 Desktop
+reads JPEG photos of device labels (ONT / router / modem stickers) and extracts:
+    model number, FSAN, SN, MAC address
+each photo's values are appended to a notes file on the Windows 11 Desktop
 (Device_Labels.txt), which opens in Notepad when processing finishes.
 One-time setup
 --------------
     pip install rapidocr-onnxruntime pillow
-(If pip cannot install that on your Python version, use:
+(if pip cannot install that on your Python version, use:
     pip install rapidocr onnxruntime pillow )
 Usage
 -----
     python label_extractor.py                      -> opens a file-picker window
     python label_extractor.py a.jpg b.jpg          -> processes those files
     python label_extractor.py C:\\Photos            -> processes every JPEG in a
-    useful to also install -> pip install pillow-heif for photos taken on IPHONES
+    ..useful to also install -> pip install pillow-heif for photos taken on IPHONES
 folder
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 # ------------------------------------------------------------ desktop folder
 def get_desktop_path() -> str:
-    """whatever **return the real Desktop folder (works with OneDrive-redirected desktops)."""
+    """i'll get back to this want can be improved upon**return the real Desktop folder (works with OneDrive-redirected desktops)."""
     if sys.platform == "win32":
         try:
             class GUID(ctypes.Structure):
@@ -97,18 +97,32 @@ def _get_engine():
                     raise RuntimeError(
                         "OCR engine not installed. Run:  "
                         "pip install rapidocr-onnxruntime pillow")
-            _engine = RapidOCR()
+            if kind == "old":
+                _engine = RapidOCR(
+                    use_cls=False,
+                    intra_op_num_threads=2,
+                    inter_op_num_threads=1,
+                )
+            else:
+                _engine = RapidOCR(
+                    params={
+                        "Global.use_cls": False,
+                        "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                    }
+                )
             _engine_kind = kind
         return _engine, _engine_kind
+
 def _warm_up():
-    """trying to speed up->load the OCR model in the background so the first photo doesn't wait for
+    """trying to speed up->load the OCR model in the background?? so the first photo doesn't wait for
 it."""
     try:
         _get_engine()
     except Exception:
         pass  # the same error is reported properly when a photo is processed
 def _ocr_items(bgr_array):
-    """Run OCR; return a list of (box, text) regardless of package version."""
+    """run OCR; return a list of (box, text) regardless of package version."""
     engine, kind = _get_engine()
     items = []
     if kind == "old":
@@ -170,7 +184,7 @@ def _normalize_mac(raw: str):
         return ":".join(s[i:i + 2] for i in range(0, 12, 2))
     return None
 def _first(pattern: str, text: str, accept=None):
-    """First regex match whose captured value is not a stray label word."""
+    """the first regex match whose captured value is not a stray label word."""
     for m in re.finditer(pattern, text, re.I):
         value = m.group(1).strip(" :.-#=_/")
         if not value or value.lower() in LABEL_WORDS:
@@ -203,9 +217,9 @@ def _count(fields: dict) -> int:
 
 def extract_from_image(path: str) -> dict:
     """OCR one photo as quickly as possible without losing accuracy.
-    1. Fast pass at FAST_SIDE. If all four fields are found, done.
-    2. Otherwise re-read at full working size (MAX_SIDE).
-    3. Only if the upright read found fewer than 2 fields (photo is probably
+    1. fast pass at FAST_SIDE. If all four fields are found, done.
+    2. ...otherwise re-read at full working size (MAX_SIDE).
+    3. ..only if the upright read found fewer than 2 fields (photo is probably
        sideways), try 90° and 270° rotations.
     """
     from PIL import Image, ImageOps
@@ -241,9 +255,14 @@ def extract_from_image(path: str) -> dict:
             return best
     if _count(best) < 2:
         for angle in (90, 270):
-            fields = parse_fields(_image_lines(img.rotate(angle, expand=True)))
+            rot_small = small.rotate(angle, expand=True)
+            fields = parse_fields(_image_lines(rot_small))
             if _count(fields) > _count(best):
                 best = fields
+                if _count(best) < 4 and small is not img:
+                    full_rot = parse_fields(_image_lines(img.rotate(angle, expand=True)))
+                    if _count(full_rot) > _count(best):
+                        best = full_rot
             if _count(best) == 4:
                 break
     return best
@@ -301,7 +320,7 @@ def append_to_note(image_name: str, fields: dict) -> str:
         f.write(block)
     return note_path
 def collect_images(args: list[str]) -> list[str]:
-    """Expand wildcards and folders into a de-duplicated list of image paths."""
+    """want to expand wildcards and folders into a de-duplicated list of image paths."""
     files: list[str] = []
     for arg in args:
         for match in (glob.glob(arg) or [arg]):
